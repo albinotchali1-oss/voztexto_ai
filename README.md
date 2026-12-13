@@ -1,24 +1,35 @@
 # VozTexto AI
 
-Aplicativo Flutter para conversão de vídeo em áudio e transcrição online de
-arquivos de áudio. O desenvolvimento começa pelo Android.
+Aplicativo Flutter multimédia com funcionamento local (biblioteca SAF, reprodutor em segundo plano e conversor FFmpeg) e serviços online (transcrição e tradução via FastAPI + Groq). O desenvolvimento prioritário é para Android.
 
 ## Estado atual
 
-- Identidade visual e navegação principais implementadas.
-- Conversão de MP4 em MP3 já disponível no dispositivo.
-- Transcrição online disponível através de FastAPI + Groq.
-- O único modelo usado é `whisper-large-v3-turbo`.
-- Não há fallback automático, plano pago ou outro fornecedor.
-- Tradução e histórico ainda não foram implementados.
+- Sistema visual azul cinematográfico com temas claro, escuro e automático do sistema persistentes.
+- Navegação principal com quatro destinos (**Início**, **Biblioteca**, **Conversor** e **Transcrição**), mini-reprodutor fixo e **Definições**.
+- Biblioteca multimédia local baseada em Android Storage Access Framework (SAF) com favoritos e playlists.
+- Reprodutor centralizado de áudio, vídeo e áudio direto de vídeos com fila e notificação Android em segundo plano.
+- Conversor local de vídeo MP4 e áudio para **MP3**, **OGG Vorbis** e **Opus**, com seleção de bitrate e cancelamento seguro.
+- Transcrição online (`whisper-large-v3-turbo`) por envio em fluxo, exportação/cópia e tradução online (`openai/gpt-oss-20b`) através de FastAPI + Groq.
+- Não há fallback automático entre fornecedores nem transcrição local.
+
+## Documentação técnica
+
+- [Arquitetura](docs/ARCHITECTURE.md)
+- [Funcionalidades](docs/FEATURES.md)
+- [Sistema visual](docs/DESIGN_SYSTEM.md)
+- [Plano de implementação](docs/IMPLEMENTATION_PLAN.md)
+- [Testes e verificação](docs/TESTING.md)
 
 ## Organização
 
-- `lib/core/`: tema e cores compartilhadas.
-- `lib/features/converter/`: seleção de vídeo e conversão MP4 → MP3.
-- `lib/features/transcription/`: tela, serviço e modelo da transcrição.
-- `lib/features/translation/` e `lib/features/history/`: funcionalidades reservadas.
-- `lib/shared/`: navegação e componentes compartilhados.
+- `lib/core/`: tema, paleta de cores, cliente HTTP em fluxo e armazenamento seguro de token.
+- `lib/features/home/`: página inicial com acesso aos módulos e estado da reprodução atual.
+- `lib/features/library/`: biblioteca multimédia SAF, favoritos e playlists.
+- `lib/features/player/`: reprodutor centralizado, fila, reprodução em segundo plano e mini-reprodutor.
+- `lib/features/converter/`: seleção de vídeo MP4 / áudio, pré-visualização, FFmpeg e armazenamento SAF.
+- `lib/features/transcription/` e `lib/features/translation/`: transcrição e tradução online.
+- `lib/features/settings/`: definições de tema, token da API, estado do serviço online e pasta de destino.
+- `lib/shared/`: navegação principal e modelos partilhados.
 - `backend/`: API FastAPI separada do aplicativo Flutter.
 
 ## Backend FastAPI

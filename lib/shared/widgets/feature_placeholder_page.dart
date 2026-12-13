@@ -5,10 +5,7 @@ import '../models/app_section.dart';
 
 /// Apresentação consistente para uma secção ainda não implementada.
 class FeaturePlaceholderPage extends StatelessWidget {
-  const FeaturePlaceholderPage({
-    required this.section,
-    super.key,
-  });
+  const FeaturePlaceholderPage({required this.section, super.key});
 
   final AppSection section;
 

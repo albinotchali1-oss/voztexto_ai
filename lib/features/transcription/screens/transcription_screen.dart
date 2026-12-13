@@ -1,13 +1,17 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../services/transcription_service.dart';
 
 class TranscriptionScreen extends StatefulWidget {
-  const TranscriptionScreen({super.key});
+  const TranscriptionScreen({this.onTranslate, super.key});
+
+  final ValueChanged<String>? onTranslate;
 
   @override
   State<TranscriptionScreen> createState() => _TranscriptionScreenState();
@@ -22,14 +26,24 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
   bool _isTranscribing = false;
 
   Future<void> _selectFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: const ['flac', 'mp3', 'mp4', 'mpeg', 'mpga', 'm4a', 'ogg', 'wav', 'webm'],
+      allowedExtensions: const [
+        'flac',
+        'mp3',
+        'mp4',
+        'mpeg',
+        'mpga',
+        'm4a',
+        'ogg',
+        'wav',
+        'webm',
+      ],
     );
-    if (result == null || result.files.single.path == null) return;
+    if (result?.path == null) return;
 
     setState(() {
-      _selectedFile = File(result.files.single.path!);
+      _selectedFile = File(result!.path!);
       _transcription = null;
       _errorMessage = null;
     });
@@ -76,8 +90,30 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
+  Future<void> _copyTranscription() async {
+    final text = _transcription;
+    if (text == null) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Transcrição copiada.')));
+  }
+
+  Future<void> _exportTranscription() async {
+    final text = _transcription;
+    if (text == null) return;
+    await SharePlus.instance.share(
+      ShareParams(
+        title: 'Transcrição VozTexto AI',
+        files: [XFile.fromData(utf8.encode(text), mimeType: 'text/plain')],
+        fileNameOverrides: const ['transcricao.txt'],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -87,9 +123,11 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppColors.white,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -98,17 +136,25 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
                   width: 68,
                   height: 68,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFEEF9),
+                    color: colors.primaryContainer,
                     borderRadius: BorderRadius.circular(22),
                   ),
-                  child: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF5D65C7), size: 32),
+                  child: Icon(
+                    Icons.graphic_eq_rounded,
+                    color: colors.primary,
+                    size: 32,
+                  ),
                 ),
                 const SizedBox(height: 18),
-                Text('Transcrever áudio', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+                Text(
+                  'Transcrever áudio',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Envie um áudio ao backend para transcrição online pelo Groq.',
-                  style: TextStyle(color: AppColors.muted, height: 1.45),
+                  style: Theme.of(context).textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
@@ -121,9 +167,9 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
                   onSelectionChanged: _isTranscribing
                       ? null
                       : (values) => setState(() {
-                            _language = values.first;
-                            _transcription = null;
-                          }),
+                          _language = values.first;
+                          _transcription = null;
+                        }),
                 ),
                 const SizedBox(height: 14),
                 if (_selectedFile case final file?)
@@ -131,21 +177,41 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.canvas,
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.audio_file_rounded, color: Color(0xFF5D65C7)),
+                        Icon(Icons.audio_file_rounded, color: colors.primary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(file.path.split(Platform.pathSeparator).last, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text(
+                                file.path.split(Platform.pathSeparator).last,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                               const SizedBox(height: 4),
-                              Text(_formatSize(file), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                              Text(
+                                _formatSize(file),
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -156,11 +222,17 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
                 OutlinedButton.icon(
                   onPressed: _isTranscribing ? null : _selectFile,
                   icon: const Icon(Icons.folder_open_rounded, size: 19),
-                  label: Text(_selectedFile == null ? 'Selecionar ficheiro de áudio' : 'Trocar ficheiro'),
+                  label: Text(
+                    _selectedFile == null
+                        ? 'Selecionar ficheiro de áudio'
+                        : 'Trocar ficheiro',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 FilledButton.icon(
-                  onPressed: _selectedFile == null || _isTranscribing ? null : _transcribe,
+                  onPressed: _selectedFile == null || _isTranscribing
+                      ? null
+                      : _transcribe,
                   icon: const Icon(Icons.transcribe_rounded, size: 19),
                   label: const Text('Transcrever'),
                 ),
@@ -168,24 +240,76 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
                   const SizedBox(height: 18),
                   const LinearProgressIndicator(),
                   const SizedBox(height: 8),
-                  const Text('A enviar e transcrever o áudio...', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  Text(
+                    'A enviar e transcrever o áudio...',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
                 ],
                 if (_errorMessage != null) ...[
                   const SizedBox(height: 14),
-                  Text(_errorMessage!, style: const TextStyle(color: Colors.red, fontSize: 12), textAlign: TextAlign.center),
+                  Text(
+                    _errorMessage!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontSize: 12,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                 ],
                 if (_transcription != null) ...[
                   const SizedBox(height: 18),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: AppColors.tealLight, borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Transcrição', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                        Text(
+                          'Transcrição',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         const SizedBox(height: 8),
-                        SelectableText(_transcription!, style: const TextStyle(color: AppColors.ink, height: 1.45)),
+                        SelectableText(
+                          _transcription!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _copyTranscription,
+                              icon: const Icon(Icons.copy_rounded),
+                              label: const Text('Copiar'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _exportTranscription,
+                              icon: const Icon(Icons.ios_share_rounded),
+                              label: const Text('Exportar'),
+                            ),
+                            if (widget.onTranslate != null)
+                              FilledButton.tonalIcon(
+                                onPressed: () =>
+                                    widget.onTranslate!(_transcription!),
+                                icon: const Icon(Icons.translate_rounded),
+                                label: const Text('Traduzir'),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),

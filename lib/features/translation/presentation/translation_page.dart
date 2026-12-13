@@ -7,7 +7,6 @@ class TranslationPage extends StatelessWidget {
   const TranslationPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const FeaturePlaceholderPage(
-        section: AppSection.translation,
-      );
+  Widget build(BuildContext context) =>
+      const FeaturePlaceholderPage(section: AppSection.translation);
 }

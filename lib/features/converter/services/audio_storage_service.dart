@@ -64,7 +64,7 @@ class AudioStorageService {
     }
 
     final directory = await FilePicker.pickDirectory(
-      dialogTitle: 'Escolha a pasta para guardar os MP3',
+      dialogTitle: 'Escolha a pasta para guardar os áudios',
     );
     if (directory == null) return false;
 
@@ -81,7 +81,10 @@ class AudioStorageService {
     return true;
   }
 
-  Future<StoredAudio?> createOutput(String fileName) async {
+  Future<StoredAudio?> createOutput(
+    String fileName, {
+    String mimeType = 'audio/mpeg',
+  }) async {
     if (_directoryUri == null && _directoryPath == null) {
       await loadSavedDirectory();
     }
@@ -94,7 +97,7 @@ class AudioStorageService {
     if (Platform.isAndroid && directoryUri != null) {
       final documentUri = await _channel.invokeMethod<String>(
         'createOutputDocument',
-        {'fileName': fileName},
+        {'fileName': fileName, 'mimeType': mimeType},
       );
       if (documentUri == null) return null;
       final outputPath = await FFmpegKitConfig.getSafParameterForWrite(
@@ -126,15 +129,42 @@ class AudioStorageService {
   }
 
   Future<void> openAudio(StoredAudio audio) async {
+    if (!Platform.isAndroid) {
+      throw UnsupportedError(
+        'A abertura externa de ficheiros convertidos só está disponível no Android.',
+      );
+    }
     final uri = audio.documentUri;
-    if (Platform.isAndroid && uri != null) {
-      await _channel.invokeMethod<void>('openOutputDocument', {'uri': uri});
+    if (uri != null) {
+      await _channel.invokeMethod<void>('openOutputDocument', {
+        'uri': uri,
+        'mimeType': _mimeType(audio.fileName),
+      });
       return;
     }
     if (audio.ffmpegPath.isNotEmpty) {
       await _channel.invokeMethod<void>('openOutputDocument', {
         'uri': audio.ffmpegPath,
+        'mimeType': _mimeType(audio.fileName),
       });
     }
   }
+
+  Future<void> deleteOutput(StoredAudio audio) async {
+    if (Platform.isAndroid && audio.documentUri != null) {
+      await _channel.invokeMethod<void>('deleteOutputDocument', {
+        'uri': audio.documentUri,
+      });
+      return;
+    }
+    final file = File(audio.ffmpegPath);
+    if (await file.exists()) await file.delete();
+  }
+
+  String _mimeType(String fileName) =>
+      switch (fileName.split('.').last.toLowerCase()) {
+        'ogg' => 'audio/ogg',
+        'opus' => 'audio/opus',
+        _ => 'audio/mpeg',
+      };
 }

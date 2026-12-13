@@ -7,7 +7,6 @@ class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const FeaturePlaceholderPage(
-        section: AppSection.history,
-      );
+  Widget build(BuildContext context) =>
+      const FeaturePlaceholderPage(section: AppSection.history);
 }
