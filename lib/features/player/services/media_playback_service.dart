@@ -106,7 +106,15 @@ class MediaPlaybackService extends BaseAudioHandler
       sources,
       initialIndex: initialIndex.clamp(0, tracks.length - 1),
     );
-    if (autoplay) await _player.play();
+    if (autoplay) unawaited(_startPlayback());
+  }
+
+  Future<void> _startPlayback() async {
+    try {
+      await _player.play();
+    } catch (error) {
+      _lastPlaybackError.value = error.toString();
+    }
   }
 
   Future<void> playTrack(MediaTrack track) => playTracks([track]);

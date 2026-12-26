@@ -217,17 +217,18 @@ class MainActivity : AudioServiceActivity() {
         return files
     }
 
-    private fun tryTakePersistablePermission(treeUri: Uri, data: Intent, writeAccess: Boolean) {
+    private fun tryTakePersistablePermission(treeUri: Uri, data: Intent, writeAccess: Boolean): Boolean {
         try {
             var mask = Intent.FLAG_GRANT_READ_URI_PERMISSION
             if (writeAccess) {
                 mask = mask or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             }
             val granted = data.flags and mask
-            val flags = if (granted != 0) granted else mask
-            contentResolver.takePersistableUriPermission(treeUri, flags)
+            if (granted == 0) return false
+            contentResolver.takePersistableUriPermission(treeUri, granted)
+            return true
         } catch (_: Exception) {
-            // Alguns provedores SAF não permitem persistência; mantém acesso temporário da sessão.
+            return false
         }
     }
 
@@ -328,7 +329,14 @@ class MainActivity : AudioServiceActivity() {
                 return
             }
             try {
-                tryTakePersistablePermission(treeUri, data, writeAccess = false)
+                if (!tryTakePersistablePermission(treeUri, data, writeAccess = false)) {
+                    result?.error(
+                        "PERMISSION_ERROR",
+                        "O Android não permitiu manter acesso a esta pasta. Escolha uma pasta pelo seletor do dispositivo.",
+                        null,
+                    )
+                    return
+                }
                 val documentId = DocumentsContract.getTreeDocumentId(treeUri)
                 Thread {
                     try {
@@ -362,7 +370,14 @@ class MainActivity : AudioServiceActivity() {
                 return
             }
             try {
-                tryTakePersistablePermission(treeUri, data, writeAccess = false)
+                if (!tryTakePersistablePermission(treeUri, data, writeAccess = false)) {
+                    result?.error(
+                        "PERMISSION_ERROR",
+                        "O Android não permitiu manter acesso a esta pasta. Escolha uma pasta pelo seletor do dispositivo.",
+                        null,
+                    )
+                    return
+                }
                 val documentId = DocumentsContract.getTreeDocumentId(treeUri)
                 Thread {
                     try {
@@ -400,7 +415,14 @@ class MainActivity : AudioServiceActivity() {
                 return
             }
             try {
-                tryTakePersistablePermission(uri, data, writeAccess = true)
+                if (!tryTakePersistablePermission(uri, data, writeAccess = true)) {
+                    result?.error(
+                        "PERMISSION_ERROR",
+                        "O Android não permitiu manter acesso de gravação a esta pasta. Escolha outra pasta pelo seletor do dispositivo.",
+                        null,
+                    )
+                    return
+                }
                 getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
                     .edit()
                     .putString("flutter.converter_output_directory", uri.toString())

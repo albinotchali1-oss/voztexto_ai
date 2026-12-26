@@ -90,6 +90,44 @@ void main() {
     expect(find.text('0 itens'), findsOneWidget);
   });
 
+  testWidgets('alterna blocos, lista e colunas e salva a preferência', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'library_tracks_v1',
+      '[{"uri":"content://video/1","title":"Aula.mp4","kind":"video"}]',
+    );
+
+    await tester.pumpWidget(const VozTextoApp());
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Biblioteca'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aula.mp4'), findsOneWidget);
+    expect(find.byType(ListView), findsOneWidget);
+
+    await tester.tap(find.text('Blocos'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsOneWidget);
+    expect(find.text('Aula.mp4'), findsOneWidget);
+    expect(prefs.getString('library_view_mode_v1'), 'blocks');
+
+    await tester.tap(find.text('Colunas'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsOneWidget);
+    expect(prefs.getString('library_view_mode_v1'), 'columns');
+
+    await tester.tap(find.text('Lista'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ListView), findsOneWidget);
+    expect(prefs.getString('library_view_mode_v1'), 'list');
+  });
+
   testWidgets('abre o conversor com seleção de vídeo e áudio', (tester) async {
     await tester.pumpWidget(const VozTextoApp());
     await tester.tap(

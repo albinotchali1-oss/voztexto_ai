@@ -16,6 +16,7 @@ class _LibraryPageState extends State<LibraryPage> {
   List<MediaTrack> _tracks = const [];
   List<MediaPlaylist> _playlists = const [];
   Set<String> _favorites = const {};
+  LibraryViewMode _viewMode = LibraryViewMode.list;
   String _tab = 'all';
   bool _loading = true;
   bool _importing = false;
@@ -34,12 +35,14 @@ class _LibraryPageState extends State<LibraryPage> {
         _library.loadTracks(),
         _library.loadFavorites(),
         _library.loadPlaylists(),
+        _library.loadViewMode(),
       ]);
       if (!mounted) return;
       setState(() {
         _tracks = values[0] as List<MediaTrack>;
         _favorites = values[1] as Set<String>;
         _playlists = values[2] as List<MediaPlaylist>;
+        _viewMode = values[3] as LibraryViewMode;
         _loading = false;
         _error = null;
       });
@@ -76,6 +79,11 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _toggleFavorite(MediaTrack track) async {
     final favorites = await _library.toggleFavorite(track.uri);
     if (mounted) setState(() => _favorites = favorites);
+  }
+
+  Future<void> _setViewMode(LibraryViewMode mode) async {
+    setState(() => _viewMode = mode);
+    await _library.saveViewMode(mode);
   }
 
   Future<String?> _createPlaylist() async {
@@ -170,6 +178,32 @@ class _LibraryPageState extends State<LibraryPage> {
             ],
           ),
         ),
+        if (_tab != 'playlists')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SegmentedButton<LibraryViewMode>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: LibraryViewMode.blocks,
+                  label: Text('Blocos'),
+                  icon: Icon(Icons.grid_view_rounded),
+                ),
+                ButtonSegment(
+                  value: LibraryViewMode.list,
+                  label: Text('Lista'),
+                  icon: Icon(Icons.view_list_rounded),
+                ),
+                ButtonSegment(
+                  value: LibraryViewMode.columns,
+                  label: Text('Colunas'),
+                  icon: Icon(Icons.view_column_rounded),
+                ),
+              ],
+              selected: {_viewMode},
+              onSelectionChanged: (selection) => _setViewMode(selection.first),
+            ),
+          ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
@@ -185,18 +219,84 @@ class _LibraryPageState extends State<LibraryPage> {
         else if (filtered.isEmpty)
           Expanded(child: _buildEmptyState())
         else
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _reload,
-              child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
-                itemCount: filtered.length,
-                itemBuilder: (context, index) =>
-                    _buildTrackTile(filtered[index], filtered, index),
-              ),
-            ),
-          ),
+          Expanded(child: _buildTrackCollection(filtered)),
       ],
+    );
+  }
+
+  Widget _buildTrackCollection(List<MediaTrack> tracks) {
+    final scrollView = switch (_viewMode) {
+      LibraryViewMode.blocks => GridView.builder(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 240,
+          mainAxisExtent: 184,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+        ),
+        itemCount: tracks.length,
+        itemBuilder: (context, index) =>
+            _buildBlockCard(tracks[index], tracks, index),
+      ),
+      LibraryViewMode.list => ListView.builder(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+        itemCount: tracks.length,
+        itemBuilder: (context, index) =>
+            _buildTrackTile(tracks[index], tracks, index),
+      ),
+      LibraryViewMode.columns => GridView.builder(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 320,
+          mainAxisExtent: 92,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 4,
+        ),
+        itemCount: tracks.length,
+        itemBuilder: (context, index) =>
+            _buildTrackTile(tracks[index], tracks, index),
+      ),
+    };
+
+    return RefreshIndicator(onRefresh: _reload, child: scrollView);
+  }
+
+  Widget _buildBlockCard(MediaTrack track, List<MediaTrack> queue, int index) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _play(queue, index),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(
+                    track.kind == MediaKind.video
+                        ? Icons.movie_outlined
+                        : Icons.audiotrack_rounded,
+                    size: 30,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  _buildTrackActions(track),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                track.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(track.kind == MediaKind.video ? 'Vídeo' : 'Áudio'),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -212,24 +312,29 @@ class _LibraryPageState extends State<LibraryPage> {
         title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(track.kind == MediaKind.video ? 'Vídeo' : 'Áudio'),
         onTap: () => _play(queue, index),
-        trailing: PopupMenuButton<String>(
-          tooltip: 'Ações',
-          onSelected: (action) {
-            if (action == 'favorite') _toggleFavorite(track);
-            if (action == 'playlist') _addToPlaylist(track);
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'favorite',
-              child: Text(favorite ? 'Remover favorito' : 'Adicionar favorito'),
-            ),
-            const PopupMenuItem(
-              value: 'playlist',
-              child: Text('Adicionar a playlist'),
-            ),
-          ],
-        ),
+        trailing: _buildTrackActions(track, favorite: favorite),
       ),
+    );
+  }
+
+  Widget _buildTrackActions(MediaTrack track, {bool? favorite}) {
+    final isFavorite = favorite ?? _favorites.contains(track.uri);
+    return PopupMenuButton<String>(
+      tooltip: 'Ações',
+      onSelected: (action) {
+        if (action == 'favorite') _toggleFavorite(track);
+        if (action == 'playlist') _addToPlaylist(track);
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'favorite',
+          child: Text(isFavorite ? 'Remover favorito' : 'Adicionar favorito'),
+        ),
+        const PopupMenuItem(
+          value: 'playlist',
+          child: Text('Adicionar a playlist'),
+        ),
+      ],
     );
   }
 

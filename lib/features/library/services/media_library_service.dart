@@ -12,6 +12,8 @@ class MediaPlaylist {
   final List<String> uris;
 }
 
+enum LibraryViewMode { blocks, list, columns }
+
 class MediaLibraryService {
   static const _channel = MethodChannel(
     'com.example.voztexto_ai/output_directory',
@@ -20,6 +22,21 @@ class MediaLibraryService {
   static const _favoritesKey = 'library_favorites_v1';
   static const _playlistsKey = 'library_playlists_v1';
   static const _foldersKey = 'library_folders_v1';
+  static const _viewModeKey = 'library_view_mode_v1';
+
+  Future<LibraryViewMode> loadViewMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final storedMode = prefs.getString(_viewModeKey);
+    return LibraryViewMode.values.firstWhere(
+      (mode) => mode.name == storedMode,
+      orElse: () => LibraryViewMode.list,
+    );
+  }
+
+  Future<void> saveViewMode(LibraryViewMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_viewModeKey, mode.name);
+  }
 
   Future<List<MediaTrack>> loadTracks() async {
     final prefs = await SharedPreferences.getInstance();
